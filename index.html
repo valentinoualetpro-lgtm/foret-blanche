@@ -2,7 +2,7 @@
 <html lang="en">
 	<head>
 		<meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' blob: 'sha256-TOuZf/sxAJjrFmiMvXrNoNcssN+vurDEESPL5oBm4k0='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; media-src blob: data:; worker-src 'self' blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' blob: 'sha256-tEQi3ZuDwCPMbwK5s0wQT5fq4XpiNy3Slay4IKcxqK0=' 'sha256-2gn1qH6YvpYNbtyGIvffX08URkb8jIRVDoG643sP92M='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; media-src blob: data:; worker-src 'self' blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="mobile-web-app-capable" content="yes">
@@ -100,6 +100,7 @@ body {
 #tourne{inset:0;z-index:9;display:none;place-items:center;background:#16202e;font-size:22px;padding:24px}
 #credits{left:0;right:0;bottom:14px;font-size:12px;padding:0 60px}#credits a{color:#fff}
 @media (orientation:portrait) and (pointer:coarse){#tourne{display:grid}}
+#aide{position:fixed;inset:0;z-index:10;display:none;place-content:center;gap:18px;background:#16202e;color:#fff;font:18px/1.5 system-ui,sans-serif;text-align:center;padding:28px}#aide button{font:inherit;padding:10px 18px;border-radius:12px;border:0;justify-self:center}
 </style>
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
@@ -121,9 +122,30 @@ body {
 			<div id="status-notice"></div><div id="credits">Relief et bâtiments : IGN · Pistes et remontées : © les contributeurs d’OpenStreetMap · <a href="LICENCES.txt">Crédits et licences</a></div>
 		</div>
 
-		<script src="index.js"></script>
+		<div id="aide"><p id="aide-texte"></p><button id="aide-ok">Essayer quand même</button></div>
+<script>
+(function () {
+	const aide = document.getElementById('aide'), texte = document.getElementById('aide-texte');
+	const integre = /Instagram|FBAN|FBAV|GSA\/|Snapchat|TikTok|musical_ly|Line\/|LinkedInApp/.test(navigator.userAgent);
+	let avant = 0;
+	try { avant = Number(localStorage.getItem('fb-demarrage') || 0); localStorage.setItem('fb-demarrage', String(Date.now())); } catch (e) {}
+	const ferme = avant && Date.now() - avant < 180000;
+	addEventListener('pagehide', function () { try { localStorage.removeItem('fb-demarrage'); } catch (e) {} });
+	window.fbDemarre = function () { setTimeout(function () { try { localStorage.removeItem('fb-demarrage'); } catch (e) {} }, 40000); };
+	let msg = '';
+	if (ferme) msg = 'Le jeu s’est fermé pendant le chargement : le téléphone a manqué de mémoire. Ferme les autres applis et onglets, ouvre le lien dans Safari, puis réessaie.';
+	else if (integre) msg = 'Ce navigateur intégré n’a pas assez de mémoire pour le jeu. Touche ••• ou ⋯ en haut, puis « Ouvrir dans le navigateur » (Safari).';
+	if (!msg) return;
+	texte.textContent = msg;
+	aide.style.display = 'grid';
+	window.fbAttente = new Promise(function (ok) {
+		document.getElementById('aide-ok').addEventListener('click', function () { aide.remove(); ok(); });
+	});
+}());
+</script>
+<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":92886972,"index.wasm":1350802},"focusCanvas":true,"gdextensionLibs":["libterrain.web.release.wasm32.nothreads.wasm"],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":92892072,"index.wasm":1350802},"focusCanvas":true,"gdextensionLibs":["libterrain.web.release.wasm32.nothreads.wasm"],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -164,7 +186,7 @@ const engine = new Engine(GODOT_CONFIG);
 	function displayFailureNotice(err) {
 		console.error(err);
 		if (err instanceof Error) {
-			setStatusNotice(err.message);
+			setStatusNotice('Le jeu n’a pas pu démarrer sur ce navigateur.\n' + err.message);
 		} else if (typeof err === 'string') {
 			setStatusNotice(err);
 		} else {
@@ -211,7 +233,7 @@ const engine = new Engine(GODOT_CONFIG);
 		}
 	} else {
 		setStatusMode('progress');
-		engine.startGame({
+		(window.fbAttente || Promise.resolve()).then(() => engine.startGame({
 			'onProgress': function (current, total) {
 				if (current > 0 && total > 0) {
 					statusProgress.value = current;
@@ -221,8 +243,9 @@ const engine = new Engine(GODOT_CONFIG);
 					statusProgress.removeAttribute('max');
 				}
 			},
-		}).then(() => {
+		})).then(() => {
 			setStatusMode('hidden');
+			window.fbDemarre && window.fbDemarre();
 		}, displayFailureNotice);
 	}
 }());
